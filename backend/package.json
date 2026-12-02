@@ -1,6 +1,6 @@
 {
   "name": "estacionamento-backend",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "API do app do estacionamento: usuários, comandos do portão, log e ponte MQTT com o ESP32.",
   "private": true,
   "type": "module",
@@ -16,11 +16,13 @@
     "sim:esp32": "tsx scripts/esp32-simulado.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "demo": "tsx scripts/demo.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/jwt": "^10.2.8",
+    "@fastify/static": "^11.0.0",
     "@node-rs/argon2": "^2.2.2",
     "fastify": "^5.12.8",
     "mqtt": "^5.16.1",

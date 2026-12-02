@@ -93,7 +93,13 @@ function paraCsv(linhas: LinhaComando[]): string {
 
 export async function rotasPortao(
   app: FastifyInstance,
-  deps: { db: Db; config: Config; servico: ServicoComandos; relogio: Relogio },
+  deps: {
+    db: Db;
+    config: Config;
+    servico: ServicoComandos;
+    relogio: Relogio;
+    vagas: () => Promise<{ total: number; ocupadas: number; livres: number }>;
+  },
 ): Promise<void> {
   const { db, config, servico } = deps;
   const intervalo = new IntervaloMinimo(config.comandoIntervaloMinMs, deps.relogio);
@@ -143,6 +149,7 @@ export async function rotasPortao(
         ultimoContatoEm: p.ultimo_contato_em?.toISOString() ?? null,
         capacidadeVagas: p.capacidade_vagas,
       },
+      vagas: await deps.vagas(),
     };
   });
 

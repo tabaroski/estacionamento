@@ -21,6 +21,7 @@ export type StatusComando = (typeof STATUS_COMANDO)[number];
 export interface LinhaComando {
   id: string;
   portao_id: string;
+  sessao_id: string | null;
   usuario_id: string | null;
   usuario_email: string | null;
   usuario_nome: string | null;
@@ -38,7 +39,7 @@ export interface LinhaComando {
 }
 
 export const SELECT_COMANDO = `
-  SELECT c.id, c.portao_id, c.usuario_id, u.email AS usuario_email, u.nome AS usuario_nome,
+  SELECT c.id, c.portao_id, c.sessao_id, c.usuario_id, u.email AS usuario_email, u.nome AS usuario_nome,
          c.acao, c.motivo, c.origem, c.status, c.validade_ms, c.enviado_em, c.executado_em,
          c.movimentou_em, c.estado_antes, c.estado_depois, c.erro
   FROM comandos c LEFT JOIN usuarios u ON u.id = c.usuario_id`;
@@ -47,6 +48,7 @@ export function comandoPublico(c: LinhaComando) {
   return {
     id: c.id,
     portaoId: c.portao_id,
+    sessaoId: c.sessao_id,
     usuario: c.usuario_id ? { id: c.usuario_id, email: c.usuario_email, nome: c.usuario_nome } : null,
     acao: c.acao,
     motivo: c.motivo,
@@ -74,7 +76,7 @@ export class ServicoComandos implements OuvintesPonte {
       config: Config;
       relogio: Relogio;
       log: Registro;
-      /** Implementado na etapa de sessões. Até lá, nenhum cliente tem sessão. */
+      /** Se o cliente tem sessão aberta (pode fechar o portão). */
       temSessaoAtiva: (usuarioId: string) => Promise<boolean>;
     },
   ) {}
@@ -88,7 +90,14 @@ export class ServicoComandos implements OuvintesPonte {
   }
 
   /** Registra o comando, publica para o portão e espera o resultado (ou o tempo limite). */
-  async enviar(p: { usuario: Usuario; acao: Acao; motivo: Motivo; origem: Origem }): Promise<LinhaComando> {
+  async enviar(p: {
+    usuario: Usuario;
+    acao: Acao;
+    motivo: Motivo;
+    origem: Origem;
+    /** Entrada ou saída de uma sessão (a permissão já foi validada pelo serviço de sessões). */
+    sessaoId?: string;
+  }): Promise<LinhaComando> {
     const { db, config, relogio, log } = this.deps;
     const portaoId = config.portao.id;
     const [portao] = await db.query<{ estado_atual: EstadoPortao; online: boolean }>(
@@ -99,12 +108,12 @@ export class ServicoComandos implements OuvintesPonte {
     const agora = relogio();
 
     const temSessaoAtiva = p.usuario.papel === 'cliente' ? await this.deps.temSessaoAtiva(p.usuario.id) : false;
-    const permissao = avaliarPermissao(p.usuario, p.acao, { temSessaoAtiva });
+    const permissao = avaliarPermissao(p.usuario, p.acao, { temSessaoAtiva, viaSessao: Boolean(p.sessaoId) });
 
     const [registro] = await db.query<{ id: string }>(
       `INSERT INTO comandos
-         (portao_id, usuario_id, acao, motivo, origem, status, validade_ms, enviado_em, estado_antes, erro)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         (portao_id, usuario_id, acao, motivo, origem, status, validade_ms, enviado_em, estado_antes, erro, sessao_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING id`,
       [
         portaoId,
@@ -117,6 +126,7 @@ export class ServicoComandos implements OuvintesPonte {
         new Date(agora),
         estadoAntes,
         permissao.ok ? null : permissao.motivo,
+        p.sessaoId ?? null,
       ],
     );
     const id = registro!.id;

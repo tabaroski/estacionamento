@@ -17,7 +17,7 @@ describe('cadastro, login e papéis', () => {
   const cadastrar = (ajustes: Record<string, unknown> = {}) =>
     amb.app.inject({
       method: 'POST',
-      url: '/auth/cadastro',
+      url: '/api/auth/cadastro',
       payload: {
         nome: 'Ana Souza',
         email: 'Ana@Exemplo.com ',
@@ -29,10 +29,10 @@ describe('cadastro, login e papéis', () => {
     });
 
   const login = (email: string, senha: string) =>
-    amb.app.inject({ method: 'POST', url: '/auth/login', payload: { email, senha } });
+    amb.app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, senha } });
 
   const renovar = (renovacao: string) =>
-    amb.app.inject({ method: 'POST', url: '/auth/renovar', payload: { renovacao } });
+    amb.app.inject({ method: 'POST', url: '/api/auth/renovar', payload: { renovacao } });
 
   it('cadastra um cliente e devolve os tokens', async () => {
     const r = await cadastrar();
@@ -80,11 +80,11 @@ describe('cadastro, login e papéis', () => {
   });
 
   it('GET /me exige token', async () => {
-    const sem = await amb.app.inject({ method: 'GET', url: '/me' });
+    const sem = await amb.app.inject({ method: 'GET', url: '/api/me' });
     expect(sem.statusCode).toBe(401);
 
     const token = (await login('ana@exemplo.com', 'senha-forte-1')).json().tokens.acesso;
-    const com = await amb.app.inject({ method: 'GET', url: '/me', headers: autorizacao(token) });
+    const com = await amb.app.inject({ method: 'GET', url: '/api/me', headers: autorizacao(token) });
     expect(com.statusCode).toBe(200);
     expect(com.json().usuario.email).toBe('ana@exemplo.com');
   });
@@ -104,14 +104,14 @@ describe('cadastro, login e papéis', () => {
 
   it('sair invalida o token de renovação', async () => {
     const renovacao = (await login('ana@exemplo.com', 'senha-forte-1')).json().tokens.renovacao;
-    const sair = await amb.app.inject({ method: 'POST', url: '/auth/sair', payload: { renovacao } });
+    const sair = await amb.app.inject({ method: 'POST', url: '/api/auth/sair', payload: { renovacao } });
     expect(sair.statusCode).toBe(204);
     expect((await renovar(renovacao)).statusCode).toBe(401);
   });
 
   it('cliente não acessa rotas de admin', async () => {
     const { token } = await amb.usuario('cliente');
-    const r = await amb.app.inject({ method: 'GET', url: '/admin/usuarios', headers: autorizacao(token) });
+    const r = await amb.app.inject({ method: 'GET', url: '/api/admin/usuarios', headers: autorizacao(token) });
     expect(r.statusCode).toBe(403);
   });
 
@@ -121,7 +121,7 @@ describe('cadastro, login e papéis', () => {
 
     const r = await amb.app.inject({
       method: 'PATCH',
-      url: `/admin/usuarios/${alvo.usuario.id}`,
+      url: `/api/admin/usuarios/${alvo.usuario.id}`,
       headers: autorizacao(admin.token),
       payload: { ativo: false },
     });
@@ -129,7 +129,7 @@ describe('cadastro, login e papéis', () => {
     expect(r.json().usuario.ativo).toBe(false);
 
     expect((await login(alvo.usuario.email, alvo.senha)).statusCode).toBe(403);
-    const me = await amb.app.inject({ method: 'GET', url: '/me', headers: autorizacao(alvo.token) });
+    const me = await amb.app.inject({ method: 'GET', url: '/api/me', headers: autorizacao(alvo.token) });
     expect(me.statusCode).toBe(403);
   });
 
@@ -138,7 +138,7 @@ describe('cadastro, login e papéis', () => {
     const alvo = await amb.usuario('cliente');
     const r = await amb.app.inject({
       method: 'PATCH',
-      url: `/admin/usuarios/${alvo.usuario.id}`,
+      url: `/api/admin/usuarios/${alvo.usuario.id}`,
       headers: autorizacao(admin.token),
       payload: { papel: 'operador' },
     });
@@ -150,7 +150,7 @@ describe('cadastro, login e papéis', () => {
     const admin = await amb.usuario('admin');
     const r = await amb.app.inject({
       method: 'PATCH',
-      url: `/admin/usuarios/${admin.usuario.id}`,
+      url: `/api/admin/usuarios/${admin.usuario.id}`,
       headers: autorizacao(admin.token),
       payload: { ativo: false },
     });

@@ -4,16 +4,17 @@ import type { Acao } from './contrato.js';
 export type Permissao = { ok: true } | { ok: false; motivo: string };
 
 /**
- * Quem pode acionar o portão por comando manual.
- * Operador e admin: sempre. Cliente: só fechar, e só durante uma sessão.
- * (Entrar e sair com pagamento chegam na etapa de sessões.)
+ * Quem pode acionar o portão.
+ * - Entrada e saída de uma sessão (já validadas pelo serviço de sessões): qualquer usuário ativo.
+ * - Comando manual: operador e admin sempre; cliente só fecha, e só durante uma sessão.
  */
 export function avaliarPermissao(
   usuario: Pick<Usuario, 'papel' | 'ativo'>,
   acao: Acao,
-  contexto: { temSessaoAtiva: boolean },
+  contexto: { temSessaoAtiva: boolean; viaSessao?: boolean },
 ): Permissao {
   if (!usuario.ativo) return { ok: false, motivo: 'usuário desativado' };
+  if (contexto.viaSessao) return { ok: true };
   if (usuario.papel === 'admin' || usuario.papel === 'operador') return { ok: true };
   if (acao === 'FECHAR') {
     return contexto.temSessaoAtiva

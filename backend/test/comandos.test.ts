@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { autorizacao, esperarAte, montarAmbiente, type Ambiente } from './ajudantes.js';
 
 const enviar = (amb: Ambiente, token: string, acao: 'ABRIR' | 'FECHAR') =>
-  amb.app.inject({ method: 'POST', url: '/comandos', headers: autorizacao(token), payload: { acao } });
+  amb.app.inject({ method: 'POST', url: '/api/comandos', headers: autorizacao(token), payload: { acao } });
 
 const linha = async (amb: Ambiente, id: string) => {
   const [l] = await amb.db.query<{
@@ -91,7 +91,7 @@ describe('comandos do portão com o ESP32 simulado', () => {
 
   it('GET /portao mostra o estado e se está online', async () => {
     const { token } = await amb.usuario('cliente');
-    const r = await amb.app.inject({ method: 'GET', url: '/portao', headers: autorizacao(token) });
+    const r = await amb.app.inject({ method: 'GET', url: '/api/portao', headers: autorizacao(token) });
     expect(r.statusCode).toBe(200);
     expect(r.json().portao).toMatchObject({ id: 'principal', estado: 'FECHADO', online: true });
   });
@@ -99,7 +99,7 @@ describe('comandos do portão com o ESP32 simulado', () => {
   it('GET /comandos/meus traz só os comandos de quem pediu', async () => {
     const { token, usuario } = await amb.usuario('operador');
     await enviar(amb, token, 'FECHAR');
-    const r = await amb.app.inject({ method: 'GET', url: '/comandos/meus', headers: autorizacao(token) });
+    const r = await amb.app.inject({ method: 'GET', url: '/api/comandos/meus', headers: autorizacao(token) });
     const comandos = r.json().comandos;
     expect(comandos).toHaveLength(1);
     expect(comandos[0].usuario.id).toBe(usuario.id);
@@ -107,7 +107,7 @@ describe('comandos do portão com o ESP32 simulado', () => {
 
   it('log do painel: mais novo primeiro, com filtros, e exportação em CSV', async () => {
     const admin = await amb.usuario('admin');
-    const todos = await amb.app.inject({ method: 'GET', url: '/admin/comandos', headers: autorizacao(admin.token) });
+    const todos = await amb.app.inject({ method: 'GET', url: '/api/admin/comandos', headers: autorizacao(admin.token) });
     expect(todos.statusCode).toBe(200);
     const lista = todos.json().comandos as { enviadoEm: string; status: string }[];
     expect(lista.length).toBeGreaterThanOrEqual(5);
@@ -116,7 +116,7 @@ describe('comandos do portão com o ESP32 simulado', () => {
 
     const recusados = await amb.app.inject({
       method: 'GET',
-      url: '/admin/comandos?status=RECUSADO',
+      url: '/api/admin/comandos?status=RECUSADO',
       headers: autorizacao(admin.token),
     });
     const statusRecusados = recusados.json().comandos.map((c: { status: string }) => c.status);
@@ -125,7 +125,7 @@ describe('comandos do portão com o ESP32 simulado', () => {
 
     const csv = await amb.app.inject({
       method: 'GET',
-      url: '/admin/comandos?formato=csv',
+      url: '/api/admin/comandos?formato=csv',
       headers: autorizacao(admin.token),
     });
     expect(csv.headers['content-type']).toContain('text/csv');
@@ -133,7 +133,7 @@ describe('comandos do portão com o ESP32 simulado', () => {
     expect(csv.body).toContain(';EXECUTADO;');
 
     const cliente = await amb.usuario('cliente');
-    const negado = await amb.app.inject({ method: 'GET', url: '/admin/comandos', headers: autorizacao(cliente.token) });
+    const negado = await amb.app.inject({ method: 'GET', url: '/api/admin/comandos', headers: autorizacao(cliente.token) });
     expect(negado.statusCode).toBe(403);
   });
 });
