@@ -18,3 +18,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Dados do modo demonstração
+backend/.demo/

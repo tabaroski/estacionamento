@@ -38,12 +38,13 @@ export function configDeTeste(urlMqtt: string, ajustes: Partial<Config> = {}): C
     jwtSegredo: 'segredo-so-para-testes-com-mais-de-32-caracteres',
     tokenAcessoMin: 15,
     refreshDias: 30,
-    portao: { id: 'principal', nome: 'Portão principal' },
+    portao: { id: 'principal', nome: 'Portão principal', vagas: 30 },
     // Tempos curtos para os testes rodarem rápido.
     comandoValidadeMs: 400,
     comandoMargemMs: 300,
     comandoIntervaloMinMs: 0,
     corsOrigens: ['http://localhost:5173'],
+    pagamentoProvedor: 'demo',
     ...ajustes,
   };
 }
@@ -110,7 +111,7 @@ export async function montarAmbiente(
       });
       const r = await app.inject({
         method: 'POST',
-        url: '/auth/login',
+        url: '/api/auth/login',
         payload: { email: usuario.email, senha },
       });
       return { usuario, token: r.json().tokens.acesso as string, senha };

@@ -24,11 +24,11 @@ export async function migrar(db: Db): Promise<string[]> {
   return aplicadas;
 }
 
-/** Garante que o portão configurado existe no banco. */
-export async function garantirPortao(db: Db, portao: { id: string; nome: string }): Promise<void> {
+/** Garante que o portão configurado existe no banco, com nome e número de vagas. */
+export async function garantirPortao(db: Db, portao: { id: string; nome: string; vagas: number }): Promise<void> {
   await db.query(
-    `INSERT INTO portoes (id, nome) VALUES ($1, $2)
-     ON CONFLICT (id) DO UPDATE SET nome = EXCLUDED.nome`,
-    [portao.id, portao.nome],
+    `INSERT INTO portoes (id, nome, capacidade_vagas) VALUES ($1, $2, $3)
+     ON CONFLICT (id) DO UPDATE SET nome = EXCLUDED.nome, capacidade_vagas = EXCLUDED.capacidade_vagas`,
+    [portao.id, portao.nome, portao.vagas],
   );
 }

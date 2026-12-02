@@ -1,55 +1,116 @@
 # Requisições prontas para testar a API.
 # No VS Code, instale a extensão "REST Client" (humao.rest-client)
 # e clique em "Send Request" acima de cada bloco.
+# Funciona com "npm run demo" (contas de teste) e com "npm run dev".
 
-@api = http://localhost:3000
+@api = http://localhost:3000/api
 
-### Saúde: banco e conexão MQTT
+### Saúde: banco, MQTT e provedor de pagamento
 GET {{api}}/saude
 
-### Login (troque e-mail e senha pelos do admin que você criou)
+### Tarifa em vigor
+GET {{api}}/tarifa
+
+### Login do operador (na demonstração: operador@demo.test / demo1234)
 # @name login
 POST {{api}}/auth/login
 Content-Type: application/json
 
-{ "email": "voce@email.com", "senha": "sua-senha-forte" }
+{ "email": "operador@demo.test", "senha": "demo1234" }
 
 ### Quem sou eu
 GET {{api}}/me
 Authorization: Bearer {{login.response.body.$.tokens.acesso}}
 
-### Estado do portão
+### Estado do portão e vagas
 GET {{api}}/portao
 Authorization: Bearer {{login.response.body.$.tokens.acesso}}
 
-### Abrir o portão
+### Abrir o portão (operador)
 POST {{api}}/comandos
 Authorization: Bearer {{login.response.body.$.tokens.acesso}}
 Content-Type: application/json
 
-{ "acao": "ABRIR" }
+{ "acao": "ABRIR", "origem": "PAINEL" }
 
-### Fechar o portão
+### Fechar o portão (operador)
 POST {{api}}/comandos
 Authorization: Bearer {{login.response.body.$.tokens.acesso}}
 Content-Type: application/json
 
-{ "acao": "FECHAR" }
+{ "acao": "FECHAR", "origem": "PAINEL" }
 
 ### Log de comandos (painel)
 GET {{api}}/admin/comandos?limite=20
-Authorization: Bearer {{login.response.body.$.tokens.acesso}}
-
-### Log filtrado: só os recusados
-GET {{api}}/admin/comandos?status=RECUSADO
 Authorization: Bearer {{login.response.body.$.tokens.acesso}}
 
 ### Log em CSV (abre no Excel)
 GET {{api}}/admin/comandos?formato=csv
 Authorization: Bearer {{login.response.body.$.tokens.acesso}}
 
+### Resumo do dia
+GET {{api}}/admin/resumo
+Authorization: Bearer {{login.response.body.$.tokens.acesso}}
+
+### ----- Fluxo do cliente -----
+
+### Login do cliente (na demonstração: cliente@demo.test / demo1234)
+# @name cliente
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "cliente@demo.test", "senha": "demo1234" }
+
+### Entrar: abre o portão e começa a contar
+# @name entrada
+POST {{api}}/sessoes/entrada
+Authorization: Bearer {{cliente.response.body.$.tokens.acesso}}
+
+### Sessão aberta
+GET {{api}}/sessoes/atual
+Authorization: Bearer {{cliente.response.body.$.tokens.acesso}}
+
+### Sair: calcula o valor
+POST {{api}}/sessoes/{{entrada.response.body.$.sessao.id}}/saida
+Authorization: Bearer {{cliente.response.body.$.tokens.acesso}}
+
+### Pagar com Pix
+# @name pix
+POST {{api}}/sessoes/{{entrada.response.body.$.sessao.id}}/pagamentos
+Authorization: Bearer {{cliente.response.body.$.tokens.acesso}}
+Content-Type: application/json
+
+{ "metodo": "PIX" }
+
+### Simular o banco confirmando o Pix (só no modo demo)
+POST {{api}}/pagamentos/{{pix.response.body.$.pagamento.id}}/simular-aprovacao
+Authorization: Bearer {{cliente.response.body.$.tokens.acesso}}
+
+### Ou pagar com cartão (demo: final 0002 é recusado)
+POST {{api}}/sessoes/{{entrada.response.body.$.sessao.id}}/pagamentos
+Authorization: Bearer {{cliente.response.body.$.tokens.acesso}}
+Content-Type: application/json
+
+{ "metodo": "CARTAO", "cartao": { "token": "demo-token-123456", "final": "1111" } }
+
+### Abrir o portão para sair (sessão paga)
+POST {{api}}/sessoes/{{entrada.response.body.$.sessao.id}}/abrir-saida
+Authorization: Bearer {{cliente.response.body.$.tokens.acesso}}
+
+### Histórico do cliente
+GET {{api}}/sessoes/minhas
+Authorization: Bearer {{cliente.response.body.$.tokens.acesso}}
+
+### Cliente tentando abrir sem sessão: 403 e aparece no log como RECUSADO
+POST {{api}}/comandos
+Authorization: Bearer {{cliente.response.body.$.tokens.acesso}}
+Content-Type: application/json
+
+{ "acao": "ABRIR" }
+
+### ----- Cadastro e usuários -----
+
 ### Cadastro de cliente
-# @name cadastro
 POST {{api}}/auth/cadastro
 Content-Type: application/json
 
@@ -57,16 +118,9 @@ Content-Type: application/json
   "nome": "Cliente de Teste",
   "email": "cliente@exemplo.com",
   "celular": "(41) 99999-0000",
-  "cpf": "529.982.247-25",
+  "cpf": "111.444.777-35",
   "senha": "senha-forte-1"
 }
-
-### Cliente tentando abrir: deve dar 403 e aparecer no log como RECUSADO
-POST {{api}}/comandos
-Authorization: Bearer {{cadastro.response.body.$.tokens.acesso}}
-Content-Type: application/json
-
-{ "acao": "ABRIR" }
 
 ### Usuários (admin)
 GET {{api}}/admin/usuarios

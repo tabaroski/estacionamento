@@ -1,0 +1,21 @@
+{
+  "name": "estacionamento",
+  "version": "0.2.0",
+  "description": "App do estacionamento AV: backend, app do cliente e painel do operador.",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "app"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "demo": "npm run build -w app && npm run demo -w backend --",
+    "dev:backend": "npm run dev -w backend",
+    "dev:app": "npm run dev -w app",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w app",
+    "test": "npm test -w backend && npm test -w app",
+    "build": "npm run build -w app && npm run build -w backend"
+  }
+}

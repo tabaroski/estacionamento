@@ -8,7 +8,7 @@ export interface Config {
   jwtSegredo: string;
   tokenAcessoMin: number;
   refreshDias: number;
-  portao: { id: string; nome: string };
+  portao: { id: string; nome: string; vagas: number };
   /** Validade do comando: o ESP32 descarta comandos mais velhos que isso. */
   comandoValidadeMs: number;
   /** Tempo extra que o backend espera pelo ack além da validade. */
@@ -16,6 +16,12 @@ export interface Config {
   /** Intervalo mínimo entre dois comandos do mesmo usuário. */
   comandoIntervaloMinMs: number;
   corsOrigens: string[];
+  /** Quem processa os pagamentos. "demo" simula Pix e cartão (sem dinheiro de verdade). */
+  pagamentoProvedor: 'demo';
+  /** Pasta do app já compilado (app/dist), para a API servir o app no mesmo endereço. */
+  pastaApp?: string;
+  /** Modo demonstração (npm run demo): o app mostra as contas de teste na tela de login. */
+  modoDemo?: boolean;
 }
 
 const Ambiente = z.object({
@@ -33,9 +39,12 @@ const Ambiente = z.object({
     .regex(/^[a-z0-9-]+$/, 'PORTAO_ID: só letras minúsculas, números e hífen')
     .default('principal'),
   PORTAO_NOME: z.string().default('Portão principal'),
+  VAGAS_TOTAL: z.coerce.number().int().positive().default(30),
   COMANDO_VALIDADE_MS: z.coerce.number().int().positive().default(5000),
   COMANDO_INTERVALO_MIN_MS: z.coerce.number().int().nonnegative().default(3000),
   CORS_ORIGEM: z.string().default('http://localhost:5173'),
+  PAGAMENTO_PROVEDOR: z.enum(['demo']).default('demo'),
+  APP_PASTA: z.string().optional(),
   NODE_ENV: z.string().optional(),
 });
 
@@ -65,10 +74,12 @@ export function carregarConfig(env: NodeJS.ProcessEnv = process.env): Config {
     jwtSegredo: e.JWT_SEGREDO,
     tokenAcessoMin: e.TOKEN_ACESSO_MIN,
     refreshDias: e.REFRESH_DIAS,
-    portao: { id: e.PORTAO_ID, nome: e.PORTAO_NOME },
+    portao: { id: e.PORTAO_ID, nome: e.PORTAO_NOME, vagas: e.VAGAS_TOTAL },
     comandoValidadeMs: e.COMANDO_VALIDADE_MS,
     comandoMargemMs: 1000,
     comandoIntervaloMinMs: e.COMANDO_INTERVALO_MIN_MS,
     corsOrigens: e.CORS_ORIGEM.split(',').map((s) => s.trim()).filter(Boolean),
+    pagamentoProvedor: e.PAGAMENTO_PROVEDOR,
+    pastaApp: e.APP_PASTA,
   };
 }
